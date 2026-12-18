@@ -41,22 +41,6 @@ const router = createRouter({
       }
     },
     {
-      path: '/admin/tags/create',
-      name: 'adminTagsCreate',
-      component: () => import('../views/admin/tags/AdminTagsCreateView.vue'),
-      meta: {
-        requiresAuth: true
-      }
-    },
-    {
-      path: '/admin/tags/:tagId',
-      name: 'adminTagsUpdate',
-      component: () => import('../views/admin/tags/AdminTagsUpdateView.vue'),
-      meta: {
-        requiresAuth: true
-      }
-    },
-    {
       path: '/admin/projets/:projetId',
       name: 'adminProjetsUpdate',
       component: () => import('../views/admin/projets/AdminProjetsUpdateView.vue'),
@@ -81,6 +65,13 @@ const router = createRouter({
         el: to.hash,
         behavior: 'smooth'
       }
+    }
+    if (savedPosition) {
+      return savedPosition
+    }
+    // Nouvelle page : on repart du haut
+    if (to.path !== from.path) {
+      return { top: 0 }
     }
   },
 })
@@ -110,6 +101,14 @@ router.beforeEach((to, from) => {
         }
       }
     }
+  }
+})
+
+// La page projet met le nom du projet dans l'onglet : on remet le titre par défaut ailleurs
+const DEFAULT_TITLE = 'Lucas Detling — Développeur Fullstack'
+router.afterEach((to) => {
+  if (to.name !== 'projet') {
+    document.title = DEFAULT_TITLE
   }
 })
 

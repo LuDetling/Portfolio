@@ -1,61 +1,55 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import CardsProjets from './CardsProjets.vue';
-import { VITE_API_URL } from '@/config';
+import ProjectCard from './ProjectCard.vue';
+import { fetchRecentProjects } from '@/utils/projects';
 
 const projets = ref([]);
+const loading = ref(true);
+const error = ref(false);
 
-const fetchProjets = async () => {
+onMounted(async () => {
     try {
-        const response = await fetch(VITE_API_URL + "/projects");
-        if (!response.ok) throw new Error('Pas de projets trouvé')
-
-        let data = await response.json();
-        projets.value = data.projects;
-    } catch (error) {
-        console.error(error.message)
+        projets.value = await fetchRecentProjects();
+    } catch (e) {
+        console.error(e);
+        error.value = true;
+    } finally {
+        loading.value = false;
     }
-}
-
-onMounted(() => {
-    fetchProjets()
 })
-
-
 </script>
 
 <template>
-    <section id="projets">
-        <div class="terminal-header-project terminal-header">
-            <h2>
-                ~/Projects.vue
-            </h2>
-        </div>
-        <div class="terminal-window-project terminal-window">
-            <div class="terminal-body terminal-body-project ">
-                <span class="loading loading-spinner loading-xl block mx-auto" v-if="projets.length === 0"></span>
-                <div v-else>
-                    <div class="content-projets grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-                        <CardsProjets :projets=projets heading="h3" />
-                    </div>
-                    <router-link to="/projets" class="btn btn-secondary more">Voir plus</router-link>
-                </div>
+    <section id="projets" class="s-container s-section">
+        <div class="s-section-head">
+            <div>
+                <p class="s-eyebrow">01 — Projets</p>
+                <h2 class="s-h2">Projets récents</h2>
             </div>
+            <router-link to="/projets" class="s-link">Tous les projets →</router-link>
+        </div>
+
+        <div v-if="loading" class="projects-state">
+            <span class="loading loading-spinner loading-lg" aria-label="Chargement des projets"></span>
+        </div>
+        <p v-else-if="error" class="projects-state">Les projets n’ont pas pu être chargés pour le moment.</p>
+        <div v-else class="projects-grid">
+            <ProjectCard v-for="projet in projets" :key="projet.id" :projet="projet" heading="h3" />
         </div>
     </section>
 </template>
 
 <style scoped lang="scss">
-#projets {
-    .btn-secondary {
-        display: block;
-        width: fit-content;
-        margin-inline: auto;
-        margin-top: 3rem;
-    }
+.projects-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+    gap: 28px;
+}
 
-    .more {
-        font-size: 1rem;
-    }
+.projects-state {
+    display: flex;
+    justify-content: center;
+    padding: 48px 0;
+    color: var(--s-faint);
 }
 </style>

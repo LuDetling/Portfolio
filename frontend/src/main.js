@@ -22,7 +22,6 @@ library.add(faGithub, faLinkedin, faAngleLeft, faAngleRight, faTrash, faPenToSqu
 
 import App from './App.vue'
 import router from './router'
-// import VueMeta from 'vue-meta'
 
 const app = createApp(App)
 

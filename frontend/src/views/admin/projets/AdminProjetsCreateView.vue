@@ -1,5 +1,4 @@
 <script setup>
-import NavAdmin from '@/components/admin/NavAdmin.vue';
 import { VITE_API_URL } from '@/config';
 import { Form, Field, ErrorMessage } from 'vee-validate';
 
@@ -13,13 +12,20 @@ import router from '@/router';
 
 import { useCookies } from 'vue3-cookies';
 const { cookies } = useCookies();
+import LoadingButton from '@/components/LoadingButton.vue';
+import { SHORT_DESCRIPTION_MAX, plainTextLength, toErrorList } from '@/utils/text';
+import { computed } from 'vue';
 
+const saving = ref(false);
+const saveError = ref(null);
 const title = ref("");
 const picture = ref("");
 const images = ref([]);
 const imageFiles = ref([]);
 const description = ref("");
 const shortDescription = ref("");
+const shortDescriptionLength = computed(() => plainTextLength(shortDescription.value));
+const shortDescriptionTooLong = computed(() => shortDescriptionLength.value > SHORT_DESCRIPTION_MAX);
 const link = ref("");
 const tags = ref([]);
 const tagsSelected = ref([])
@@ -69,6 +75,13 @@ const createProjet = async (el) => {
         formData.append('tags', JSON.stringify(tagsSelected.value))
     }
 
+    if (shortDescriptionTooLong.value) {
+        saveError.value = [`Description courte : ${SHORT_DESCRIPTION_MAX} caractères maximum (actuellement ${shortDescriptionLength.value}).`];
+        return;
+    }
+
+    saving.value = true;
+    saveError.value = null;
     try {
         const response = await fetch(VITE_API_URL + '/project/create', {
             method: 'POST',
@@ -78,13 +91,17 @@ const createProjet = async (el) => {
             }
         });
 
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
         if (!response.ok) {
-            throw new Error('Network response was not ok');
+            saveError.value = toErrorList(data.errors || data.message, 'Erreur lors de l\'enregistrement du projet.');
+            return;
         }
         router.push({ name: 'admin' });
     } catch (error) {
         console.log(error)
+        saveError.value = ['Erreur réseau, réessayez.'];
+    } finally {
+        saving.value = false;
     }
 }
 
@@ -112,8 +129,10 @@ const removeImage = (index) => {
 
 <template>
     <main>
-        <router-link to="/admin">admin</router-link>
-        <h1 class="text-center mt-8">Projet</h1>
+        <router-link to="/admin" class="btn btn-ghost btn-sm mt-8 ml-4">
+            <font-awesome-icon :icon="['fas', 'angle-left']" /> Retour à l'admin
+        </router-link>
+        <h1 class="text-center mt-8">Ajouter un projet</h1>
         <Form @submit="createProjet($event)" :validation-schema="schema" class="mx-auto w-fit mt-8">
             <fieldset class="fieldset bg-base-200 border-base-300 rounded-box w-xs border p-4">
                 <legend class="fieldset-legend">Créer un projet</legend>
@@ -143,13 +162,16 @@ const removeImage = (index) => {
                     </draggable>
                 </div>
                 <div>
-                    <label for="description">Description:</label>
-                    <Editor name="description" editorStyle="height: 200px" required v-model="description" />
-                </div>
-                <div>
                     <label for="shortDescription">Description courte:</label>
                     <Editor name="shortDescription" editorStyle="height: 100px" required v-model="shortDescription" />
+                    <p class="text-sm text-right mt-1" :class="shortDescriptionTooLong ? 'text-error font-bold' : 'opacity-70'">
+                        {{ shortDescriptionLength }} / {{ SHORT_DESCRIPTION_MAX }}
+                    </p>
                     <ErrorMessage name="shortDescription" />
+                </div>
+                <div>
+                    <label for="description">Description:</label>
+                    <Editor name="description" editorStyle="height: 200px" required v-model="description" />
                 </div>
                 <div>
                     <label for="link">Lien:</label>
@@ -163,7 +185,14 @@ const removeImage = (index) => {
                     </label>
                 </div>
 
-                <button type="submit" class="btn btn-primary">Envoyer</button>
+                <div v-if="saveError" role="alert" class="alert alert-error alert-soft">
+                    <ul>
+                        <li v-for="(err, i) in saveError" :key="i">{{ err }}</li>
+                    </ul>
+                </div>
+                <LoadingButton type="submit" :loading="saving" class="btn-primary">
+                    Envoyer
+                </LoadingButton>
             </fieldset>
         </Form>
     </main>

@@ -18,14 +18,14 @@ final class TagController extends AbstractController
     {
     }
 
-    #[Route('/api/tags', name: 'api_tag')]
+    #[Route('/api/tags', name: 'api_tag', methods: ['GET'])]
     public function index(): JsonResponse
     {
         $tags = $this->tagsRepository->findAll();
         return $this->json($tags, context: ['groups' => ['tags']]);
     }
 
-    #[Route('/api/tags/{id}', name: 'api_tag_show', methods: ['GET'])]
+    #[Route('/api/tags/{id}', name: 'api_tag_show', methods: ['GET'], requirements: ['id' => '\d+'])]
     public function showTag(Tags $tag): JsonResponse
     {
         return $this->json($tag, context: ['groups' => ['tags']]);
@@ -51,7 +51,7 @@ final class TagController extends AbstractController
         ], 400);
     }
 
-    #[Route('/api/tags/{id}', name: 'api_tag_update', methods: ['PUT'])]
+    #[Route('/api/tags/{id}', name: 'api_tag_update', methods: ['PUT'], requirements: ['id' => '\d+'])]
     public function updateTag(Request $request, Tags $tag): JsonResponse
     {
         $data = json_decode($request->getContent(), true);
@@ -68,11 +68,11 @@ final class TagController extends AbstractController
         ], 400);
     }
 
-    #[Route('/api/tags/{id}', name: 'api_tag_delete', methods: ['DELETE'])]
+    #[Route('/api/tags/{id}', name: 'api_tag_delete', methods: ['DELETE'], requirements: ['id' => '\d+'])]
     public function deleteTag(Tags $tag): JsonResponse
     {
         $this->em->remove($tag);
         $this->em->flush();
-        return $this->json(['status' => 'success', 'message' => 'Tag deleted'], 204);
+        return new JsonResponse(null, 204);
     }
 }

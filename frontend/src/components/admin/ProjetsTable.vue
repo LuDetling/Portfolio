@@ -1,7 +1,8 @@
 <script setup>
-import NavAdmin from '@/components/admin/NavAdmin.vue';
-import { VITE_API_URL, VITE_IMAGE_URL } from '@/config';
+import { VITE_API_URL } from '@/config';
+import { imageUrl } from '@/utils/images';
 import { ref } from 'vue';
+import LoadingButton from '@/components/LoadingButton.vue';
 import { useCookies } from 'vue3-cookies';
 const { cookies } = useCookies();
 
@@ -28,7 +29,10 @@ const changePage = (newPage) => {
 
 fetchProjets();
 
+const deletingId = ref(null);
+
 const deleteProject = async (id) => {
+    deletingId.value = id;
     try {
         const response = await fetch(VITE_API_URL + '/project/' + id, {
             method: 'DELETE',
@@ -42,20 +46,19 @@ const deleteProject = async (id) => {
         projets.value = projets.value.filter(projet => projet.id !== id);
     } catch (error) {
         console.error(error);
+    } finally {
+        deletingId.value = null;
     }
 }
 
-const getImageUrl = (projet) => {
-    return VITE_IMAGE_URL + '/projects/' + projet.picture;
-}
 
 </script>
 
 <template>
     <div class="flex gap-4 items-center place-content-between">
         <h1>Projets</h1>
-        <router-link to="/admin/projets/create" class="btn btn-soft btn-accent btn-xs"><font-awesome-icon
-                :icon="['fas', 'plus']" /></router-link>
+        <router-link to="/admin/projets/create" class="btn btn-accent btn-sm"><font-awesome-icon
+                :icon="['fas', 'plus']" /> Ajouter un projet</router-link>
     </div>
     <div class="overflow-x-auto">
         <table class="table table-zebra">
@@ -71,7 +74,7 @@ const getImageUrl = (projet) => {
                 <tr v-for="projet in projets" :key="projet.id">
                     <td class="img-title">
                         <router-link :to="'/projets/' + projet.id" class="flex items-center gap-2">
-                            <img :src="projet.picture" :alt="projet.title" class="mask h-12 w-12">
+                            <img :src="imageUrl(projet.picture)" :alt="projet.title" class="mask h-12 w-12">
                             <span>{{ projet.title }}</span>
                         </router-link>
                     </td>
@@ -88,8 +91,9 @@ const getImageUrl = (projet) => {
                             <router-link :to="{ name: 'adminProjetsUpdate', params: { projetId: projet.id } }"
                                 class="btn btn-soft btn-info"><font-awesome-icon
                                     :icon="['fas', 'pen-to-square']" /></router-link>
-                            <button @click="deleteProject(projet.id)" class="btn btn-soft btn-error"><font-awesome-icon
-                                    :icon="['fas', 'trash']" /></button>
+                            <LoadingButton @click="deleteProject(projet.id)" :loading="deletingId === projet.id"
+                                class="btn-soft btn-error"><font-awesome-icon v-if="deletingId !== projet.id"
+                                    :icon="['fas', 'trash']" /></LoadingButton>
                         </div>
                     </td>
                 </tr>

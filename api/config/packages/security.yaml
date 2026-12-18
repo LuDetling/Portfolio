@@ -24,12 +24,13 @@ security:
             jwt: ~
 
     access_control:
-        - { path: ^/api/project/, roles: PUBLIC_ACCESS  }
-        # - { path: ^/api/project/, roles: IS_AUTHENTICATED_FULLY, methods: [POST, PUT, DELETE]  }
-        - { path: ^/api/tags/, roles: IS_AUTHENTICATED_FULLY, methods: [POST, PUT, DELETE]  }
         - { path: ^/api/login, roles: PUBLIC_ACCESS }
-        - { path: ^/api/register, roles: PUBLIC_ACCESS }
-        - { path: ^/api/*,       roles: PUBLIC_ACCESS }
+        # Seul un admin peut créer un nouveau compte
+        - { path: ^/api/register, roles: ROLE_ADMIN }
+        # Lecture publique, écriture réservée à l'admin
+        - { path: ^/api/project, roles: ROLE_ADMIN, methods: [POST, PUT, PATCH, DELETE] }
+        - { path: ^/api/tags, roles: ROLE_ADMIN, methods: [POST, PUT, PATCH, DELETE] }
+        - { path: ^/api, roles: PUBLIC_ACCESS }
 
 when@test:
     security:

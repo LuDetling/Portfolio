@@ -1,0 +1,224 @@
+/*
+ * Styles du site public (accueil, projets, projet).
+ * Préfixe "s-" pour ne pas entrer en conflit avec daisyUI / l'admin.
+ */
+:root {
+    --s-bg: #0b1020;
+    --s-surface: #121a2e;
+    --s-border: #1f2a44;
+    --s-border-strong: #2e3b5c;
+    --s-text: #e6e9f2;
+    --s-text-soft: #c3cae0;
+    --s-muted: #b4bcd4;
+    --s-faint: #9aa4bf;
+    --s-green: #71f79f;
+    --s-blue: #91c4f2;
+    --s-pink: #ce70b3;
+    --s-font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --s-font-title: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+    --s-font-mono: 'JetBrains Mono', ui-monospace, 'Courier New', monospace;
+}
+
+.s-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding-left: 24px;
+    padding-right: 24px;
+}
+
+.s-section {
+    padding-top: 80px;
+    padding-bottom: 80px;
+}
+
+/* Petit libellé "code" au-dessus des titres : "01 — Projets" */
+.s-eyebrow {
+    margin: 0 0 8px;
+    font-family: var(--s-font-mono);
+    font-size: 14px;
+    color: var(--s-green);
+}
+
+.s-h1 {
+    margin: 0;
+    font-family: var(--s-font-title);
+    font-size: clamp(44px, 7vw, 72px);
+    line-height: 1;
+    letter-spacing: -1.5px;
+    font-weight: 700;
+    color: var(--s-text);
+}
+
+.s-h2 {
+    margin: 0;
+    font-family: var(--s-font-title);
+    font-size: clamp(32px, 4.5vw, 44px);
+    line-height: 1.1;
+    font-weight: 700;
+    color: var(--s-text);
+}
+
+.s-lead {
+    margin: 0;
+    font-size: 18px;
+    line-height: 1.6;
+    color: var(--s-muted);
+}
+
+.s-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    margin-bottom: 40px;
+}
+
+/* Boutons */
+.s-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 0 24px;
+    border-radius: 10px;
+    font-family: var(--s-font);
+    font-size: 16px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color .2s, color .2s, border-color .2s, transform .2s;
+}
+
+.s-btn:hover {
+    transform: translateY(-1px);
+}
+
+.s-btn-primary,
+.btn.s-btn-primary {
+    background: var(--s-green);
+    border: 1px solid var(--s-green);
+    color: var(--s-bg);
+}
+
+.s-btn-primary:hover,
+.btn.s-btn-primary:hover {
+    background: #8dfab3;
+    border-color: #8dfab3;
+    color: var(--s-bg);
+}
+
+.s-btn-ghost {
+    background: transparent;
+    border: 1px solid var(--s-border-strong);
+    color: var(--s-text);
+}
+
+.s-btn-ghost:hover {
+    border-color: var(--s-green);
+    color: var(--s-green);
+}
+
+.s-link {
+    color: var(--s-blue);
+    font-weight: 600;
+    text-decoration: none;
+    transition: color .2s;
+}
+
+.s-link:hover {
+    color: var(--s-green);
+}
+
+/* Tags techno */
+.s-chip {
+    display: inline-block;
+    font-family: var(--s-font-mono);
+    font-size: 12px;
+    line-height: 1.4;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(145, 196, 242, 0.12);
+    color: var(--s-blue);
+}
+
+.s-chip-outline {
+    background: transparent;
+    border: 1px solid var(--s-border-strong);
+    color: var(--s-text-soft);
+}
+
+.s-card {
+    background: var(--s-surface);
+    border: 1px solid var(--s-border);
+    border-radius: 16px;
+}
+
+/* Champs de formulaire */
+.s-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 14px;
+    color: var(--s-text-soft);
+}
+
+.s-input {
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--s-border-strong);
+    background: var(--s-bg);
+    color: var(--s-text);
+    font: inherit;
+    font-size: 16px;
+    box-sizing: border-box;
+    transition: border-color .2s;
+}
+
+.s-input:focus {
+    outline: none;
+    border-color: var(--s-green);
+    box-shadow: 0 0 0 3px rgba(113, 247, 159, 0.15);
+}
+
+.s-error {
+    font-size: 13px;
+    color: #ff8a8a;
+}
+
+/* Fil d'Ariane */
+.s-breadcrumb {
+    font-family: var(--s-font-mono);
+    font-size: 13px;
+    color: var(--s-faint);
+    margin-bottom: 28px;
+}
+
+.s-breadcrumb a {
+    color: var(--s-faint);
+    text-decoration: none;
+}
+
+.s-breadcrumb a:hover {
+    color: var(--s-green);
+}
+
+.s-breadcrumb .sep {
+    color: #4a5677;
+    margin: 0 6px;
+}
+
+.s-breadcrumb .current {
+    color: var(--s-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .s-btn,
+    .s-btn:hover {
+        transition: none;
+        transform: none;
+    }
+}

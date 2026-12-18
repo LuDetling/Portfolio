@@ -2,7 +2,6 @@
 
 namespace App\DataFixtures;
 
-use App\Entity\Formule;
 use App\Entity\Project;
 use App\Entity\Tags;
 use Doctrine\Bundle\FixturesBundle\Fixture;
@@ -38,16 +37,6 @@ class AppFixtures extends Fixture
             ->addProject($project1)
             ->addProject($project2);
         $manager->persist($tag2);
-
-        $formule1 = (new Formule())
-            ->setName('Développement Web Basique');
-        $manager->persist($formule1);
-        $formule2 = (new Formule())
-            ->setName('Application Web Avancée');
-        $manager->persist($formule2);
-        $formule3 = (new Formule())
-            ->setName("Développement Complet d'une Plateforme SaaS");
-        $manager->persist($formule3);
 
         $manager->flush();
     }

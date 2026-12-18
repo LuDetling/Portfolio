@@ -34,8 +34,13 @@ class Project
     private ?string $description = null;
 
     #[Groups(['projets'])]
-    #[ORM\Column(length: 255)]
-    #[Assert\Length(max: 255)]
+    // Contient le HTML de l'éditeur : on stocke en TEXT et on limite seulement le texte visible
+    #[ORM\Column(type: Types::TEXT)]
+    #[Assert\Length(
+        max: 255,
+        maxMessage: '{{ limit }} caractères maximum hors mise en forme (actuellement {{ value_length }}).',
+        normalizer: [self::class, 'toPlainText'],
+    )]
     private ?string $shortDescription = null;
 
     /**
@@ -53,7 +58,7 @@ class Project
      * @var Collection<int, ProjectImage>
      */
     #[Groups(['projets'])]
-    #[ORM\OneToMany(targetEntity: ProjectImage::class, mappedBy: 'project')]
+    #[ORM\OneToMany(targetEntity: ProjectImage::class, mappedBy: 'project', cascade: ['persist', 'remove'], orphanRemoval: true)]
     #[ORM\OrderBy(['position' => 'ASC'])]
     private Collection $images;
 
@@ -61,6 +66,14 @@ class Project
     {
         $this->tags = new ArrayCollection();
         $this->images = new ArrayCollection();
+    }
+
+    /**
+     * Texte visible d'un contenu HTML (sans balises ni entités), pour la validation de longueur.
+     */
+    public static function toPlainText(string $html): string
+    {
+        return trim(html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
     }
 
     public function getId(): ?int
@@ -148,7 +161,7 @@ class Project
         return $this->link;
     }
 
-    public function setLink(string $link): static
+    public function setLink(?string $link): static
     {
         $this->link = $link;
 

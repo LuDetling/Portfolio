@@ -9,108 +9,88 @@ use App\Repository\ProjectRepository;
 use App\Service\UploaderHelper;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Form\FormInterface;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;
-use Symfony\Component\Serializer\SerializerInterface;
 
 class ProjectController extends AbstractController
 {
+    private const PER_PAGE = 6;
 
     public function __construct(
         private ProjectRepository $projectRepository,
         private EntityManagerInterface $entityManager,
-        private SerializerInterface $serializer
+        private UploaderHelper $uploader,
     ) {
     }
 
     #[Route('/api/projects', name: 'api_projects', methods: ['GET'])]
     public function getProjects(Request $request): JsonResponse
     {
-        $page = $request->query->getInt('page', 1);
+        $page = max(1, $request->query->getInt('page', 1));
         $total = $this->projectRepository->count();
 
         $projects = $this->projectRepository->findBy(
             [],
             ['id' => 'DESC'],
-            6,
-            ($page - 1) * 6
+            self::PER_PAGE,
+            ($page - 1) * self::PER_PAGE
         );
 
         return $this->json(data: [
             'projects' => $projects,
             'total' => $total,
-            'pages' => ceil($total / 6),
+            'pages' => (int) ceil($total / self::PER_PAGE),
         ], context: ['groups' => ['projets']]);
     }
 
-    #[Route('/api/project/{id}', name: 'api_project', methods: ['GET'])]
+    #[Route('/api/project/{id}', name: 'api_project', methods: ['GET'], requirements: ['id' => '\d+'])]
     public function getProject(int $id): JsonResponse
     {
         $project = $this->projectRepository->find($id);
-        $images = $project->getImages();
+        if (!$project) {
+            return $this->json(['message' => 'Project not found'], 404);
+        }
+
         return $this->json($project, context: ['groups' => ['projets']]);
     }
 
     #[Route('/api/project/create', name: 'api_project_create', methods: ['POST'])]
-    public function createProject(Request $request, UploaderHelper $uploader): JsonResponse
+    public function createProject(Request $request): JsonResponse
     {
-
         $picture = $request->files->get('picture');
-        $title = $request->request->get('title');
-        $description = $request->request->get('description');
-        $shortDescription = $request->request->get('shortDescription');
-        $link = $request->request->get('link');
-        $tags = json_decode($request->request->get('tags'), true);
-        $imagesFile = $request->files->get('images');
-
-
-        $filesystem = new Filesystem();
-        $uploadDir = $this->getParameter('kernel.project_dir') . '/public/uploads/projects';
-
-        if (!$filesystem->exists($uploadDir)) {
-            $filesystem->mkdir($uploadDir, 0755);
+        if (!$picture instanceof UploadedFile) {
+            return $this->json(['errors' => 'L\'image principale est obligatoire.'], 400);
         }
 
-        // $pictureName = uniqid() . '.' . $picture->guessExtension();
         $project = new Project();
+        $uploaded = [];
 
-        $images = [];
-        $position = 0;
-        if ($imagesFile) {
-            foreach ($imagesFile as $imageFile) {
-                $imageName = uniqid() . '.' . $imageFile->guessExtension();
-                $imageFile->move($uploadDir, $imageName);
+        try {
+            $pictureUrl = $this->uploader->uploadImage($picture);
+            $uploaded[] = $pictureUrl;
+            $project->setPicture($pictureUrl);
 
-                $image = new ProjectImage();
-                $image->setPath($imageName);
-                $image->setProject($project);
-                $image->setPosition($position++);
-                $this->entityManager->persist($image);
-                $images[] = $image;
-            }
+            $uploaded = array_merge($uploaded, $this->addNewImages($project, $request, 0));
+        } catch (\InvalidArgumentException $e) {
+            $this->cleanup($uploaded);
+
+            return $this->json(['errors' => $e->getMessage()], 400);
         }
-        $pictureName = $uploader->uploadImage($picture);
-        $project->setPicture($pictureName);
-        $form = $this->createForm(ProjectType::class, $project);
-        $form->submit([
-            'title' => $title,
-            'description' => $description,
-            'shortDescription' => $shortDescription,
-            'picture' => $pictureName,
-            'images' => $images,
-            'link' => $link,
-            'tags' => $tags
-        ]);
 
-        if (!$form->isSubmitted() || !$form->isValid()) {
+        $form = $this->createForm(ProjectType::class, $project);
+        $form->submit($this->formData($request, $pictureUrl));
+
+        if (!$form->isValid()) {
+            $this->cleanup($uploaded);
+
             return $this->json([
-                'errors' => (string) $form->getErrors(true, false),
+                'errors' => $this->formErrors($form),
             ], 400);
         }
 
-        // $picture->move($uploadDir, $pictureName);
         $this->entityManager->persist($project);
         $this->entityManager->flush();
 
@@ -120,7 +100,7 @@ class ProjectController extends AbstractController
         ], 201);
     }
 
-    #[Route('/api/project/{id}', name: 'api_project_delete', methods: ['DELETE'])]
+    #[Route('/api/project/{id}', name: 'api_project_delete', methods: ['DELETE'], requirements: ['id' => '\d+'])]
     public function deleteProject(int $id): JsonResponse
     {
         $project = $this->projectRepository->find($id);
@@ -128,17 +108,28 @@ class ProjectController extends AbstractController
             return $this->json(['message' => 'Project not found'], 404);
         }
 
-        $filesystem = new Filesystem();
-        $uploadDir = $this->getParameter('kernel.project_dir') . '/public/uploads/projects';
-        $filesystem->remove($uploadDir . '/' . $project->getPicture());
+        $files = [$project->getPicture()];
+        foreach ($project->getImages() as $image) {
+            $files[] = $image->getPath();
+        }
 
+        // Les ProjectImage sont supprimées en cascade (voir Project::$images)
         $this->entityManager->remove($project);
         $this->entityManager->flush();
+
+        $this->cleanup($files);
 
         return $this->json(['message' => 'Project deleted successfully'], 200);
     }
 
-    #[Route('/api/project/{id}', name: 'api_project_update', methods: ['POST'])]
+    /**
+     * Champs multipart attendus :
+     * - picture (fichier, optionnel) : nouvelle image principale
+     * - keptImages (JSON, optionnel) : ids des images existantes à garder, dans l'ordre voulu.
+     *   Les images absentes de la liste sont supprimées. Si le champ est absent, on ne touche pas au carrousel.
+     * - images[] (fichiers, optionnel) : nouvelles images ajoutées à la fin du carrousel
+     */
+    #[Route('/api/project/{id}', name: 'api_project_update', methods: ['POST'], requirements: ['id' => '\d+'])]
     public function updateProject(Request $request, int $id): JsonResponse
     {
         $project = $this->projectRepository->find($id);
@@ -146,49 +137,143 @@ class ProjectController extends AbstractController
             return $this->json(['message' => 'Project not found'], 404);
         }
 
-        $picture = $request->files->get('picture');
-        $title = $request->request->get('title');
-        $description = $request->request->get('description');
-        $shortDescription = $request->request->get('shortDescription');
-        $link = $request->request->get('link');
-        $tags = json_decode($request->request->get('tags'), true);
-        $pictureName = $project->getPicture();
-        if ($picture) {
-            $filesystem = new Filesystem();
-            $uploadDir = $this->getParameter('kernel.project_dir') . '/public/uploads/projects';
+        $oldPicture = $project->getPicture();
+        $pictureUrl = $oldPicture;
+        $uploaded = [];
+        $toDelete = [];
 
-            if (!$filesystem->exists($uploadDir)) {
-                $filesystem->mkdir($uploadDir, 0755);
+        try {
+            $picture = $request->files->get('picture');
+            if ($picture instanceof UploadedFile) {
+                $pictureUrl = $this->uploader->uploadImage($picture);
+                $uploaded[] = $pictureUrl;
             }
 
-            $filesystem->remove($uploadDir . '/' . $project->getPicture());
-            $pictureName = uniqid() . '.' . $picture->guessExtension();
-            $picture->move($uploadDir, $pictureName);
-            $project->setPicture($pictureName);
+            $position = 0;
+            if ($request->request->has('keptImages')) {
+                $keptIds = array_map('intval', json_decode($request->request->get('keptImages'), true) ?? []);
+
+                foreach ($project->getImages()->toArray() as $image) {
+                    $index = array_search($image->getId(), $keptIds, true);
+                    if ($index === false) {
+                        $toDelete[] = $image->getPath();
+                        $project->removeImage($image);
+                    } else {
+                        $image->setPosition($index);
+                    }
+                }
+                $position = count($keptIds);
+            } else {
+                foreach ($project->getImages() as $image) {
+                    $position = max($position, $image->getPosition() + 1);
+                }
+            }
+
+            $uploaded = array_merge($uploaded, $this->addNewImages($project, $request, $position));
+        } catch (\InvalidArgumentException $e) {
+            $this->cleanup($uploaded);
+
+            return $this->json(['errors' => $e->getMessage()], 400);
         }
 
-
         $form = $this->createForm(ProjectType::class, $project);
-        $form->submit([
-            'title' => $title,
-            'description' => $description,
-            'shortDescription' => $shortDescription,
-            'tags' => $tags,
-            'link' => $link,
-            'picture' => $pictureName
-        ]);
+        $form->submit($this->formData($request, $pictureUrl));
 
-        if (!$form->isSubmitted() || !$form->isValid()) {
+        if (!$form->isValid()) {
+            $this->cleanup($uploaded);
+
             return $this->json([
-                'errors' => (string) $form->getErrors(true, false),
+                'errors' => $this->formErrors($form),
             ], 400);
         }
 
         $this->entityManager->flush();
 
+        if ($pictureUrl !== $oldPicture) {
+            $toDelete[] = $oldPicture;
+        }
+        $this->cleanup($toDelete);
+
         return $this->json([
             'message' => 'Project updated successfully',
             'code' => 200,
         ], 200);
+    }
+
+    private function formData(Request $request, string $pictureUrl): array
+    {
+        return [
+            'title' => $request->request->get('title'),
+            'description' => $request->request->get('description'),
+            'shortDescription' => $request->request->get('shortDescription'),
+            'link' => $request->request->get('link') ?: null,
+            'tags' => json_decode($request->request->get('tags') ?? '[]', true) ?? [],
+            'picture' => $pictureUrl,
+        ];
+    }
+
+    /**
+     * Envoie les fichiers images[] sur Cloudinary et les ajoute au projet.
+     *
+     * @return string[] URLs envoyées (pour pouvoir les supprimer en cas d'erreur)
+     */
+    private function addNewImages(Project $project, Request $request, int $position): array
+    {
+        $urls = [];
+        $files = $request->files->all('images');
+
+        try {
+            foreach ($files as $file) {
+                if (!$file instanceof UploadedFile) {
+                    continue;
+                }
+                $url = $this->uploader->uploadImage($file);
+                $urls[] = $url;
+
+                $project->addImage(
+                    (new ProjectImage())
+                        ->setPath($url)
+                        ->setPosition($position++)
+                );
+            }
+        } catch (\InvalidArgumentException $e) {
+            $this->cleanup($urls);
+            throw $e;
+        }
+
+        return $urls;
+    }
+
+    /**
+     * Erreurs du formulaire en liste lisible : ["Description courte : …", …]
+     *
+     * @return string[]
+     */
+    private function formErrors(FormInterface $form): array
+    {
+        $labels = [
+            'title' => 'Titre',
+            'description' => 'Description',
+            'shortDescription' => 'Description courte',
+            'link' => 'Lien',
+            'picture' => 'Image principale',
+            'tags' => 'Tags',
+        ];
+
+        $errors = [];
+        foreach ($form->getErrors(true) as $error) {
+            $field = $error->getOrigin()?->getName();
+            $label = $labels[$field] ?? null;
+            $errors[] = ($label && $field !== $form->getName() ? $label . ' : ' : '') . $error->getMessage();
+        }
+
+        return $errors;
+    }
+
+    private function cleanup(array $files): void
+    {
+        foreach ($files as $file) {
+            $this->uploader->deleteImage($file);
+        }
     }
 }

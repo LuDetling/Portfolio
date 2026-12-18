@@ -1,5 +1,4 @@
 <script setup>
-import NavAdmin from "@/components/admin/NavAdmin.vue";
 import ProjetsTable from "@/components/admin/ProjetsTable.vue";
 import TagsList from "@/components/admin/TagsList.vue";
 </script>
