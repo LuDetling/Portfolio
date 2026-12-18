@@ -1,5 +1,6 @@
 import { useAuthStore } from '@/stores/auth'
 import { createRouter, createWebHistory } from 'vue-router'
+import { setSeo } from '@/utils/seo'
 
 
 const router = createRouter({
@@ -8,7 +9,8 @@ const router = createRouter({
     {
       path: '/',
       name: 'home',
-      component: () => import('../views/HomeView.vue')
+      component: () => import('../views/HomeView.vue'),
+      meta: { seo: { path: '/' } }
     },
     {
       path: '/projets/:projetId',
@@ -18,12 +20,20 @@ const router = createRouter({
     {
       path: '/projets',
       name: 'projets',
-      component: () => import('../views/ProjectsView.vue')
+      component: () => import('../views/ProjectsView.vue'),
+      meta: {
+        seo: {
+          title: 'Projets',
+          description: 'Projets de Lucas Detling, développeur fullstack Symfony, Drupal, WordPress et Vue.js : sites de collectivités, sites vitrines et applications web.',
+          path: '/projets',
+        }
+      }
     },
     {
       path: '/login',
       name: 'login',
-      component: () => import('../views/LoginView.vue')
+      component: () => import('../views/LoginView.vue'),
+      meta: { seo: { title: 'Connexion', noindex: true } }
     },
     // {
     //   path: '/contact',
@@ -35,7 +45,8 @@ const router = createRouter({
       name: 'admin',
       component: () => import('../views/admin/AdminView.vue'),
       meta: {
-        requiresAuth: true
+        requiresAuth: true,
+        seo: { title: 'Administration', noindex: true }
       }
     },
     {
@@ -43,7 +54,8 @@ const router = createRouter({
       name: 'adminProjetsUpdate',
       component: () => import('../views/admin/projets/AdminProjetsUpdateView.vue'),
       meta: {
-        requiresAuth: true
+        requiresAuth: true,
+        seo: { title: 'Administration', noindex: true }
       }
     },
     {
@@ -51,12 +63,16 @@ const router = createRouter({
       name: 'adminProjetsCreate',
       component: () => import('../views/admin/projets/AdminProjetsCreateView.vue'),
       meta: {
-        requiresAuth: true
+        requiresAuth: true,
+        seo: { title: 'Administration', noindex: true }
       }
     },
     {
+      // Page introuvable (Netlify renvoie aussi un vrai code 404 pour ces adresses)
       path: '/:pathMatch(.*)*',
-      redirect: '/'
+      name: 'notFound',
+      component: () => import('../views/NotFoundView.vue'),
+      meta: { seo: { title: 'Page introuvable', noindex: true } }
     }
   ],
 
@@ -89,12 +105,9 @@ router.beforeEach(async (to) => {
   return { name: 'login', query: { redirect: to.fullPath } }
 })
 
-// La page projet met le nom du projet dans l'onglet : on remet le titre par défaut ailleurs
-const DEFAULT_TITLE = 'Lucas Detling — Développeur Fullstack'
+// Balises SEO de la page (la page projet fixe les siennes une fois le projet chargé)
 router.afterEach((to) => {
-  if (to.name !== 'projet') {
-    document.title = DEFAULT_TITLE
-  }
+  if (to.name !== 'projet') setSeo(to.meta.seo)
 })
 
 export default router

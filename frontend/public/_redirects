@@ -1,1 +1,9 @@
-/*    /index.html   200
+# Application Vue : les pages connues sont servies par index.html (200),
+# toute autre adresse aussi, mais avec un vrai code 404 (pas de « soft 404 » pour Google)
+/              /index.html   200
+/projets       /index.html   200
+/projets/*     /index.html   200
+/login         /index.html   200
+/admin         /index.html   200
+/admin/*       /index.html   200
+/*             /index.html   404

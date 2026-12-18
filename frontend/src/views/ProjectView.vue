@@ -5,6 +5,7 @@ import { VITE_API_URL } from '@/config';
 import { imageUrl } from '@/utils/images';
 import { sanitizeContent } from '@/utils/sanitize';
 import { toPlainText } from '@/utils/text';
+import { setSeo } from '@/utils/seo';
 import { fetchAllProjects } from '@/utils/projects';
 import { useAuthStore } from '@/stores/auth';
 import Lightbox from '@/components/Lightbox.vue';
@@ -65,6 +66,14 @@ const nextProject = computed(() => {
     return list[(index + 1) % list.length];
 });
 
+// Image de partage : format 1200 × 630 en JPEG (Cloudinary), sinon l'image d'origine
+const shareImage = (picture) => {
+    const url = imageUrl(picture);
+    return url.includes('/image/upload/f_auto,q_auto/')
+        ? url.replace('/image/upload/f_auto,q_auto/', '/image/upload/c_fill,g_north,w_1200,h_630,f_jpg,q_auto/')
+        : url || undefined;
+};
+
 const fetchProjet = async (id) => {
     loading.value = true;
     notFound.value = false;
@@ -72,11 +81,17 @@ const fetchProjet = async (id) => {
         const response = await fetch(VITE_API_URL + '/project/' + id);
         if (!response.ok) throw new Error('Pas de projet trouvé')
         projet.value = await response.json();
-        document.title = `${projet.value.title} — Lucas Detling`;
+        setSeo({
+            title: projet.value.title,
+            description: toPlainText(projet.value.shortDescription) || toPlainText(projet.value.description),
+            path: '/projets/' + projet.value.id,
+            image: shareImage(projet.value.picture),
+        });
     } catch (error) {
         console.error(error);
         projet.value = null;
         notFound.value = true;
+        setSeo({ title: 'Projet introuvable', noindex: true });
     } finally {
         loading.value = false;
     }

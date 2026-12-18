@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
+    "build": "vite build && node scripts/sitemap.mjs",
+    "preview": "vite preview",
+    "sitemap": "node scripts/sitemap.mjs public"
   },
   "dependencies": {
     "@fortawesome/fontawesome-svg-core": "^6.6.0",
