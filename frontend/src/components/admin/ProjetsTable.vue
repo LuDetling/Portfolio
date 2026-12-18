@@ -72,7 +72,7 @@ const deleteProject = async (projet) => {
 
         <ul v-else class="project-rows">
             <li v-for="projet in projets" :key="projet.id" class="project-row">
-                <router-link :to="'/projets/' + projet.id" class="project-main" :title="'Voir « ' + projet.title + ' » sur le site'">
+                <router-link :to="'/projets/' + (projet.slug ?? projet.id)" class="project-main" :title="'Voir « ' + projet.title + ' » sur le site'">
                     <img :src="imageUrl(projet.picture)" alt="" loading="lazy">
                     <span class="project-title">{{ projet.title }}</span>
                 </router-link>

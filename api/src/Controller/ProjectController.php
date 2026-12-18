@@ -6,6 +6,7 @@ use App\Entity\Project;
 use App\Entity\ProjectImage;
 use App\Form\ProjectType;
 use App\Repository\ProjectRepository;
+use App\Service\ProjectSlugger;
 use App\Service\UploaderHelper;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -23,6 +24,7 @@ class ProjectController extends AbstractController
         private ProjectRepository $projectRepository,
         private EntityManagerInterface $entityManager,
         private UploaderHelper $uploader,
+        private ProjectSlugger $slugger,
     ) {
     }
 
@@ -50,6 +52,18 @@ class ProjectController extends AbstractController
     public function getProject(int $id): JsonResponse
     {
         $project = $this->projectRepository->find($id);
+        if (!$project) {
+            return $this->json(['message' => 'Project not found'], 404);
+        }
+
+        return $this->json($project, context: ['groups' => ['projets']]);
+    }
+
+    // Page projet publique : /projets/{slug} (au moins une lettre, pour ne pas confondre avec un id)
+    #[Route('/api/project/{slug}', name: 'api_project_by_slug', methods: ['GET'], requirements: ['slug' => '[a-z0-9-]*[a-z][a-z0-9-]*'], priority: -1)]
+    public function getProjectBySlug(string $slug): JsonResponse
+    {
+        $project = $this->projectRepository->findOneBy(['slug' => $slug]);
         if (!$project) {
             return $this->json(['message' => 'Project not found'], 404);
         }
@@ -91,12 +105,14 @@ class ProjectController extends AbstractController
             ], 400);
         }
 
+        $this->slugger->assign($project, $request->request->get('slug'));
         $this->entityManager->persist($project);
         $this->entityManager->flush();
 
         return $this->json([
             'message' => 'Project created successfully',
             'code' => 201,
+            'slug' => $project->getSlug(),
         ], 201);
     }
 
@@ -187,6 +203,8 @@ class ProjectController extends AbstractController
             ], 400);
         }
 
+        // Adresse inchangée sauf si l'admin en demande une autre (les liens partagés restent valides)
+        $this->slugger->assign($project, $request->request->get('slug'));
         $this->entityManager->flush();
 
         if ($pictureUrl !== $oldPicture) {
@@ -197,6 +215,7 @@ class ProjectController extends AbstractController
         return $this->json([
             'message' => 'Project updated successfully',
             'code' => 200,
+            'slug' => $project->getSlug(),
         ], 200);
     }
 

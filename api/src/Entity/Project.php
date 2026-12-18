@@ -25,6 +25,11 @@ class Project
     #[Assert\Length(min: 3, max: 255)]
     private ?string $title = null;
 
+    // Adresse de la page projet (/projets/{slug}), calculée par App\Service\ProjectSlugger
+    #[Groups(['projets'])]
+    #[ORM\Column(length: 255, unique: true)]
+    private ?string $slug = null;
+
     #[Groups(['projets'])]
     #[ORM\Column(type: Types::TEXT)]
     private ?string $picture = null;
@@ -79,6 +84,18 @@ class Project
     public function getId(): ?int
     {
         return $this->id;
+    }
+
+    public function getSlug(): ?string
+    {
+        return $this->slug;
+    }
+
+    public function setSlug(string $slug): static
+    {
+        $this->slug = $slug;
+
+        return $this;
     }
 
     public function getTitle(): ?string

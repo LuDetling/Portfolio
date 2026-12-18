@@ -13,7 +13,7 @@ const summary = computed(() => toPlainText(props.projet.shortDescription));
 </script>
 
 <template>
-    <router-link :to="{ name: 'projet', params: { projetId: projet.id } }" class="s-card project-card">
+    <router-link :to="{ name: 'projet', params: { slug: projet.slug ?? projet.id } }" class="s-card project-card">
         <img :src="imageUrl(projet.picture)" :alt="'Aperçu du projet ' + projet.title" loading="lazy">
         <div class="project-card-body">
             <component :is="heading" class="project-card-title">{{ projet.title }}</component>

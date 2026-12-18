@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { VITE_API_URL } from '@/config';
 import { imageUrl } from '@/utils/images';
 import { sanitizeContent } from '@/utils/sanitize';
@@ -20,6 +20,7 @@ const swiperInstance = ref(null);
 
 const authStore = useAuthStore();
 const route = useRoute()
+const router = useRouter();
 
 const projet = ref(null);
 const allProjects = ref([]);
@@ -84,7 +85,7 @@ const fetchProjet = async (id) => {
         setSeo({
             title: projet.value.title,
             description: toPlainText(projet.value.shortDescription) || toPlainText(projet.value.description),
-            path: '/projets/' + projet.value.id,
+            path: '/projets/' + projet.value.slug,
             image: shareImage(projet.value.picture),
         });
     } catch (error) {
@@ -98,7 +99,16 @@ const fetchProjet = async (id) => {
 }
 
 // La même vue est réutilisée quand on clique sur « Projet suivant » : on recharge à chaque changement d'id
-watch(() => route.params.projetId, (id) => { if (id) fetchProjet(id); }, { immediate: true });
+watch(() => route.params.slug, async (param) => {
+    if (!param) return;
+    // Projet déjà affiché (on vient de remplacer l'ancienne adresse par le slug) : rien à recharger
+    if (projet.value && param === projet.value.slug) return;
+    await fetchProjet(param);
+    // Ancienne adresse (id) ou slug modifié : on affiche l'adresse officielle du projet
+    if (projet.value?.slug && param !== projet.value.slug) {
+        router.replace({ name: 'projet', params: { slug: projet.value.slug }, hash: route.hash });
+    }
+}, { immediate: true });
 
 fetchAllProjects()
     .then((list) => { allProjects.value = list; })
@@ -178,7 +188,7 @@ fetchAllProjects()
             </section>
 
             <section v-if="nextProject" class="s-container project-section">
-                <router-link :to="{ name: 'projet', params: { projetId: nextProject.id } }"
+                <router-link :to="{ name: 'projet', params: { slug: nextProject.slug ?? nextProject.id } }"
                     class="s-card next-project">
                     <div>
                         <p class="s-eyebrow">Projet suivant</p>

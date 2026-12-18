@@ -24,6 +24,11 @@ const saving = ref(false);
 const saveError = ref(null);
 
 const title = ref('');
+// Adresse de la page projet : vide = calculée par l'API depuis le titre
+const slug = ref('');
+const slugify = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/&/g, ' et ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 120);
+const slugPreview = computed(() => slugify(title.value) || 'nom-du-projet');
 const link = ref('');
 const shortDescription = ref('');
 const description = ref('');
@@ -59,6 +64,7 @@ const loadProject = async () => {
         if (!response.ok) throw new Error('Projet introuvable');
         const data = await response.json();
         title.value = data.title;
+        slug.value = data.slug ?? '';
         link.value = data.link && data.link !== 'null' ? data.link : '';
         shortDescription.value = data.shortDescription ?? '';
         description.value = data.description ?? '';
@@ -175,6 +181,8 @@ const submit = async () => {
 
     const formData = new FormData();
     formData.append('title', title.value.trim());
+    // Champ vidé en modification : nouvelle adresse calculée depuis le titre
+    formData.append('slug', slugify(slug.value) || (isEdit.value ? slugify(title.value) : ''));
     formData.append('link', link.value.trim());
     formData.append('shortDescription', shortDescription.value);
     formData.append('description', description.value);
@@ -247,6 +255,19 @@ const submit = async () => {
                                 <input id="link" v-model="link" type="url" class="s-input"
                                     placeholder="https://…">
                             </div>
+                        </div>
+
+                        <div class="s-field">
+                            <label for="slug">Adresse de la page <small>(facultatif)</small></label>
+                            <div class="slug-input">
+                                <span class="slug-prefix" aria-hidden="true">lucas-detling.com/projets/</span>
+                                <input id="slug" v-model="slug" type="text" class="s-input" :placeholder="slugPreview"
+                                    autocomplete="off" spellcheck="false" aria-describedby="slug-hint">
+                            </div>
+                            <p id="slug-hint" class="field-hint">
+                                Vide : calculée depuis le titre. Changer l’adresse d’un projet déjà partagé rend
+                                ses anciens liens introuvables.
+                            </p>
                         </div>
 
                         <div class="s-field">
@@ -463,6 +484,41 @@ const submit = async () => {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 16px;
+}
+
+.slug-input {
+    display: flex;
+    align-items: stretch;
+
+    .slug-prefix {
+        display: flex;
+        align-items: center;
+        padding: 0 12px;
+        border: 1px solid var(--s-border-strong);
+        border-right: 0;
+        border-radius: 8px 0 0 8px;
+        background: var(--s-surface);
+        color: var(--s-faint);
+        font: 500 13px var(--s-font-mono);
+        white-space: nowrap;
+    }
+
+    .s-input {
+        flex: 1;
+        min-width: 0;
+        border-radius: 0 8px 8px 0;
+        font-family: var(--s-font-mono);
+    }
+
+    @media (max-width: 600px) {
+        .slug-prefix {
+            display: none;
+        }
+
+        .s-input {
+            border-radius: 8px;
+        }
+    }
 }
 
 .s-field small {

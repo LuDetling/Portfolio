@@ -13,7 +13,8 @@ const router = createRouter({
       meta: { seo: { path: '/' } }
     },
     {
-      path: '/projets/:projetId',
+      // slug du projet (les anciennes adresses par id restent valides et sont redirigées)
+      path: '/projets/:slug',
       name: 'projet',
       component: () => import('../views/ProjectView.vue'),
     },
