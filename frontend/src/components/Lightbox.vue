@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, nextTick } from 'vue';
+import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue';
 
 // Visionneuse plein écran : v-model = index de l'image ouverte (null = fermée)
 const props = defineProps({
@@ -12,12 +12,14 @@ const current = computed(() => (index.value === null ? null : props.images[index
 const multiple = computed(() => props.images.length > 1);
 
 watch(index, async (value) => {
+    document.documentElement.classList.toggle('lightbox-open', value !== null);
     await nextTick();
     if (value !== null && !dialog.value.open) dialog.value.showModal();
     if (value === null && dialog.value?.open) dialog.value.close();
 });
 
 const close = () => { index.value = null; };
+onBeforeUnmount(() => document.documentElement.classList.remove('lightbox-open'));
 const go = (step) => {
     if (!multiple.value) return;
     index.value = (index.value + step + props.images.length) % props.images.length;
@@ -66,9 +68,12 @@ const onTouchEnd = (e) => {
 </template>
 
 <style scoped lang="scss">
+// Occupe exactement la zone visible (100vw inclurait la barre de défilement sous Windows)
 .lightbox {
-    width: 100vw;
-    height: 100dvh;
+    position: fixed;
+    inset: 0;
+    width: auto;
+    height: auto;
     max-width: none;
     max-height: none;
     margin: 0;
@@ -173,5 +178,13 @@ const onTouchEnd = (e) => {
 
 @media (prefers-reduced-motion: reduce) {
     .lightbox-img { animation: none; }
+}
+</style>
+
+<style>
+/* Page figée derrière la visionneuse (scrollbar-gutter évite le décalage quand la barre disparaît) */
+html.lightbox-open {
+    overflow: hidden;
+    scrollbar-gutter: stable;
 }
 </style>
