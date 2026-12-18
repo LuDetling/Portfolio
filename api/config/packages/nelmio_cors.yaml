@@ -6,5 +6,7 @@ nelmio_cors:
         allow_headers: ['Content-Type', 'Authorization']
         expose_headers: ['Link']
         max_age: 3600
+        # Les cookies d'authentification (httpOnly) doivent accompagner les requêtes du front
+        allow_credentials: true
     paths:
         '^/api': null

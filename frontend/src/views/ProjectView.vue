@@ -7,6 +7,7 @@ import { sanitizeContent } from '@/utils/sanitize';
 import { toPlainText } from '@/utils/text';
 import { fetchAllProjects } from '@/utils/projects';
 import { useAuthStore } from '@/stores/auth';
+import Lightbox from '@/components/Lightbox.vue';
 import { Swiper, SwiperSlide } from 'swiper/vue';
 import { Navigation } from 'swiper/modules';
 import 'swiper/css';
@@ -27,6 +28,34 @@ const notFound = ref(false);
 const summary = computed(() => toPlainText(projet.value?.shortDescription));
 const content = computed(() => sanitizeContent(projet.value?.description));
 const hasLink = computed(() => projet.value?.link && projet.value.link !== 'null');
+
+// Image principale : on lit ses dimensions pour choisir la mise en page
+// (paysage = en grand sous le titre, portrait = à côté de la description)
+const coverUrl = computed(() => imageUrl(projet.value?.picture));
+const coverPortrait = ref(null); // null tant que l'image n'est pas chargée
+watch(coverUrl, (url) => {
+    coverPortrait.value = null;
+    if (!url) return;
+    const img = new Image();
+    img.onload = () => { if (url === coverUrl.value) coverPortrait.value = img.naturalHeight > img.naturalWidth; };
+    img.onerror = () => { if (url === coverUrl.value) coverPortrait.value = false; };
+    img.src = url;
+}, { immediate: true });
+
+// Visionneuse plein écran : image principale ou captures du carrousel
+const lightboxImages = ref([]);
+const lightboxIndex = ref(null);
+const openCover = () => {
+    lightboxImages.value = [{ src: coverUrl.value, alt: 'Aperçu du projet ' + projet.value.title }];
+    lightboxIndex.value = 0;
+};
+const openCapture = (index) => {
+    if (index === undefined || index === null || index < 0) return;
+    lightboxImages.value = projet.value.images.map((image, i) => ({
+        src: imageUrl(image.path), alt: projet.value.title + ' — capture ' + (i + 1),
+    }));
+    lightboxIndex.value = index;
+};
 
 // Projet suivant dans la liste (on revient au premier après le dernier)
 const nextProject = computed(() => {
@@ -73,6 +102,7 @@ fetchAllProjects()
         </div>
 
         <template v-else-if="projet">
+            <div class="project-top">
             <section class="s-container project-hero">
                 <nav class="s-breadcrumb" aria-label="Fil d’Ariane">
                     <router-link to="/">accueil</router-link><span class="sep">/</span>
@@ -80,30 +110,32 @@ fetchAllProjects()
                     <span class="current">{{ projet.title }}</span>
                 </nav>
 
-                <div class="project-hero-grid">
-                    <div class="project-hero-text">
-                        <h1 class="s-h1 project-title">{{ projet.title }}</h1>
-                        <p v-if="summary" class="s-lead">{{ summary }}</p>
-                        <ul class="project-tags" v-if="projet.tags?.length" aria-label="Technologies">
-                            <li v-for="tag in projet.tags" :key="tag.id" class="s-chip">{{ tag.name }}</li>
-                        </ul>
-                        <div class="project-actions">
-                            <a v-if="hasLink" :href="projet.link" target="_blank" rel="noopener"
-                                class="s-btn s-btn-primary">Visiter le site ↗</a>
-                            <router-link to="/projets" class="s-btn s-btn-ghost">← Tous les projets</router-link>
-                            <router-link v-if="authStore.user" :to="'/admin/projets/' + projet.id"
-                                class="s-btn s-btn-ghost">Modifier</router-link>
-                        </div>
+                <!-- Image principale à droite du titre (plus étroite si portrait), le texte l'entoure -->
+                <button v-if="coverUrl && coverPortrait !== null" type="button" class="project-cover"
+                    :class="coverPortrait ? 'is-portrait' : 'is-landscape'" @click="openCover" aria-label="Afficher l’image principale en grand">
+                    <img :src="coverUrl" :alt="'Aperçu du projet ' + projet.title">
+                </button>
+
+                <div class="project-hero-text">
+                    <h1 class="s-h1 project-title">{{ projet.title }}</h1>
+                    <p v-if="summary" class="s-lead">{{ summary }}</p>
+                    <ul class="project-tags" v-if="projet.tags?.length" aria-label="Technologies">
+                        <li v-for="tag in projet.tags" :key="tag.id" class="s-chip">{{ tag.name }}</li>
+                    </ul>
+                    <div class="project-actions">
+                        <a v-if="hasLink" :href="projet.link" target="_blank" rel="noopener"
+                            class="s-btn s-btn-primary">Visiter le site ↗</a>
+                        <router-link to="/projets" class="s-btn s-btn-ghost">← Tous les projets</router-link>
+                        <router-link v-if="authStore.user" :to="'/admin/projets/' + projet.id"
+                            class="s-btn s-btn-ghost">Modifier</router-link>
                     </div>
-                    <img :src="imageUrl(projet.picture)" :alt="'Aperçu du projet ' + projet.title"
-                        class="project-cover">
                 </div>
             </section>
 
-            <section v-if="content" class="s-container project-section">
-                <p class="s-eyebrow">Le projet</p>
+            <section v-if="content" class="s-container project-section project-body">
                 <div class="project-content" v-html="content"></div>
             </section>
+            </div>
 
             <section v-if="projet.images?.length" class="s-container project-section">
                 <div class="s-section-head">
@@ -120,11 +152,12 @@ fetchAllProjects()
                 <!-- Chaque slide prend la largeur de son image (même hauteur pour toutes) -->
                 <swiper :key="projet.id" :modules="modules" slides-per-view="auto" :space-between="20" rewind
                     grab-cursor :navigation="{ prevEl: '.swiper-btn-prev', nextEl: '.swiper-btn-next' }"
-                    @swiper="(s) => (swiperInstance = s)" class="project-swiper">
+                    @swiper="(s) => (swiperInstance = s)" @click="(s) => openCapture(s.clickedIndex)"
+                    class="project-swiper">
                     <swiper-slide v-for="(image, index) in projet.images" :key="image.id ?? index"
                         class="project-slide">
                         <img :src="imageUrl(image.path)" :alt="projet.title + ' — capture ' + (index + 1)"
-                            @load="swiperInstance?.update()">
+                            tabindex="0" @load="swiperInstance?.update()" @keydown.enter="openCapture(index)">
                     </swiper-slide>
                 </swiper>
             </section>
@@ -140,6 +173,8 @@ fetchAllProjects()
                 </router-link>
             </section>
         </template>
+
+        <Lightbox v-model="lightboxIndex" :images="lightboxImages" />
     </main>
 </template>
 
@@ -159,16 +194,8 @@ fetchAllProjects()
     padding-bottom: 48px;
 }
 
-.project-hero-grid {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 48px;
-}
-
 .project-hero-text {
-    flex: 1 1 440px;
-    min-width: 0;
+    max-width: 820px;
     display: flex;
     flex-direction: column;
     gap: 20px;
@@ -195,17 +222,51 @@ fetchAllProjects()
     margin-top: 8px;
 }
 
+// Image principale : flotte à droite du titre, cliquable pour l'ouvrir en grand
+.project-top {
+    display: flow-root;
+}
+
 .project-cover {
-    flex: 1 1 440px;
-    min-width: 0;
-    width: 100%;
-    max-width: 100%;
-    aspect-ratio: 16 / 10;
-    object-fit: cover;
-    object-position: top;
-    border-radius: 16px;
-    border: 1px solid var(--s-border);
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    float: right;
+    margin: 8px 0 32px 48px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: zoom-in;
+
+    img {
+        display: block;
+        width: 100%;
+        height: auto;
+        border-radius: 16px;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+        transition: transform .3s ease, box-shadow .3s ease;
+    }
+
+    &:hover img,
+    &:focus-visible img {
+        transform: translateY(-4px);
+        box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--s-green);
+        outline-offset: 6px;
+        border-radius: 16px;
+    }
+
+    &.is-landscape {
+        width: clamp(300px, 44%, 520px);
+    }
+
+    &.is-portrait {
+        width: clamp(220px, 28%, 320px);
+
+        img {
+            border-radius: 22px;
+        }
+    }
 }
 
 .project-section {
@@ -222,6 +283,11 @@ fetchAllProjects()
 
     :deep(p) {
         margin: 0 0 16px;
+    }
+
+    // Le premier titre (« Le projet ») colle au haut de la section
+    :deep(> :first-child) {
+        margin-top: 0;
     }
 
     :deep(h1),
@@ -257,6 +323,11 @@ fetchAllProjects()
 
     :deep(ol) {
         list-style: decimal;
+    }
+
+    // Quill 2 enregistre les listes à puces en <ol><li data-list="bullet">
+    :deep(li[data-list="bullet"]) {
+        list-style-type: disc;
     }
 
     :deep(li) {
@@ -330,6 +401,7 @@ fetchAllProjects()
         border: 1px solid var(--s-border);
         box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
         user-select: none;
+        cursor: zoom-in;
         transition: transform .3s ease, box-shadow .3s ease;
     }
 
@@ -396,6 +468,26 @@ fetchAllProjects()
         padding-top: 32px;
     }
 
+    // Mobile : l'image passe sous les boutons, centrée
+    .project-hero {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .project-cover {
+        order: 2;
+        float: none;
+        margin: 40px auto 0;
+
+        &.is-landscape {
+            width: 100%;
+        }
+
+        &.is-portrait {
+            width: min(260px, 70%);
+        }
+    }
+
     .next-project {
         padding: 24px;
     }
@@ -403,6 +495,8 @@ fetchAllProjects()
 
 @media (prefers-reduced-motion: reduce) {
 
+    .project-cover img,
+    .project-cover:hover img,
     .project-slide img,
     .project-slide:hover img,
     .next-project-arrow {

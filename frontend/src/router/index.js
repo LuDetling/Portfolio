@@ -1,7 +1,5 @@
+import { useAuthStore } from '@/stores/auth'
 import { createRouter, createWebHistory } from 'vue-router'
-import { useCookies } from 'vue3-cookies'
-const { cookies } = useCookies()
-import { jwtDecode } from "jwt-decode";
 
 
 const router = createRouter({
@@ -80,32 +78,15 @@ const router = createRouter({
   },
 })
 
-router.beforeEach((to, from) => {
-  // instead of having to check every route record with
-  // to.matched.some(record => record.meta.requiresAuth)
-  if (to.meta.requiresAuth) {
-    // this route requires auth, check if logged in
-    // if not, redirect to login page.
-    if (!cookies.get('token')) {
-      return {
-        path: '/',
-        // save the location we were at to come back later
-        query: { redirect: to.fullPath },
-      }
-    } else {
-      const decoded = jwtDecode(cookies.get('token'));
-      // Check if the user has the right role for admin routes
-      if (decoded.roles.find(role => role === 'ROLE_ADMIN')) {
-        return true; // Allow access to admin routes
-      } else {
-        return {
-          path: '/',
-          // save the location we were at to come back later
-          query: { redirect: to.fullPath },
-        }
-      }
-    }
-  }
+// Pages d'admin : réservées à un utilisateur connecté avec le rôle ROLE_ADMIN
+router.beforeEach(async (to) => {
+  if (!to.meta.requiresAuth) return true
+
+  const auth = useAuthStore()
+  await auth.ready()
+  if (auth.isAdmin) return true
+
+  return { name: 'login', query: { redirect: to.fullPath } }
 })
 
 // La page projet met le nom du projet dans l'onglet : on remet le titre par défaut ailleurs

@@ -1,12 +1,10 @@
 <script setup>
+import { apiFetch } from '@/utils/api';
 import { ref, computed, onMounted } from 'vue';
-import { VITE_API_URL } from '@/config';
 import { imageUrl } from '@/utils/images';
 import { fetchAllProjects } from '@/utils/projects';
 import LoadingButton from '@/components/LoadingButton.vue';
 import ConfirmDialog from '@/components/admin/ConfirmDialog.vue';
-import { useCookies } from 'vue3-cookies';
-const { cookies } = useCookies();
 
 const projets = ref([]);
 const loading = ref(true);
@@ -38,9 +36,8 @@ const deleteProject = async (projet) => {
     deletingId.value = projet.id;
     actionError.value = null;
     try {
-        const response = await fetch(VITE_API_URL + '/project/' + projet.id, {
+        const response = await apiFetch('/project/' + projet.id, {
             method: 'DELETE',
-            headers: { Authorization: 'Bearer ' + cookies.get('token') },
         });
         if (!response.ok) throw new Error('Suppression refusée (' + response.status + ')');
         projets.value = projets.value.filter((p) => p.id !== projet.id);

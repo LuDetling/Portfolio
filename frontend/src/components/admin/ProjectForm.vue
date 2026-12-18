@@ -1,4 +1,5 @@
 <script setup>
+import { apiFetch } from '@/utils/api';
 // Formulaire commun à la création et à la modification d'un projet.
 // Sans projectId : création (POST /project/create). Avec : modification (POST /project/{id}).
 import { ref, computed, watch, onBeforeUnmount } from 'vue';
@@ -10,8 +11,6 @@ import { imageUrl } from '@/utils/images';
 import { SHORT_DESCRIPTION_MAX, plainTextLength, toErrorList } from '@/utils/text';
 import LoadingButton from '@/components/LoadingButton.vue';
 import TagsList from '@/components/admin/TagsList.vue';
-import { useCookies } from 'vue3-cookies';
-const { cookies } = useCookies();
 
 const props = defineProps({
     projectId: { type: [String, Number], default: null },
@@ -98,9 +97,9 @@ const addTag = async () => {
 
     addingTag.value = true;
     try {
-        const response = await fetch(VITE_API_URL + '/tags/create', {
+        const response = await apiFetch('/tags/create', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + cookies.get('token') },
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ name }),
         });
         if (!response.ok) throw new Error('Création refusée (' + response.status + ')');
@@ -190,11 +189,10 @@ const submit = async () => {
     saving.value = true;
     saveError.value = null;
     try {
-        const url = VITE_API_URL + (isEdit.value ? '/project/' + props.projectId : '/project/create');
-        const response = await fetch(url, {
+        const url = isEdit.value ? '/project/' + props.projectId : '/project/create';
+        const response = await apiFetch(url, {
             method: 'POST',
             body: formData,
-            headers: { Authorization: 'Bearer ' + cookies.get('token') },
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {

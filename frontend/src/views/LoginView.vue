@@ -1,51 +1,48 @@
 <script setup>
-import router from '@/router';
 import { ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
-import { useCookies } from "vue3-cookies";
-import { VITE_API_URL } from '@/config';
 import LoadingButton from '@/components/LoadingButton.vue';
-const { cookies } = useCookies();
+
+const router = useRouter();
+const route = useRoute();
+const auth = useAuthStore();
 
 const username = ref('');
 const password = ref('');
 const loading = ref(false);
 const error = ref(null);
-const auth = useAuthStore();
+
+// Après connexion : retour à la page demandée (uniquement une page du site), sinon l'admin
+const destination = () => {
+    const redirect = route.query.redirect;
+    return typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//')
+        ? redirect
+        : { name: 'admin' };
+};
 
 const handleSubmit = async () => {
     loading.value = true;
     error.value = null;
     try {
-        const response = await fetch(VITE_API_URL + '/login', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                username: username.value,
-                password: password.value
-            })
-        });
-        if (!response.ok) {
-            error.value = response.status === 401 ? 'Identifiants incorrects.' : 'Connexion impossible, réessayez.';
+        const result = await auth.login(username.value, password.value);
+        if (!result.ok) {
+            error.value = result.status === 401 ? 'Identifiants incorrects.' : 'Connexion impossible, réessayez.';
             return;
         }
-        const data = await response.json();
-        cookies.set('token', data.token, 60 * 60);
-        auth.login()
-        router.push({ name: 'admin' });
+        router.push(destination());
     } catch (e) {
-        console.log(e);
+        console.error(e);
         error.value = 'Connexion impossible, réessayez.';
     } finally {
         loading.value = false;
     }
-}
-if (auth.user) {
-    router.push({ name: 'home' });
-}
+};
 
+// Déjà connecté : pas besoin de repasser par le formulaire
+auth.ready().then(() => {
+    if (auth.user) router.replace(destination());
+});
 </script>
 
 <template>

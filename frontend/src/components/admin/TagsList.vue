@@ -1,11 +1,9 @@
 <script setup>
-import { VITE_API_URL } from '@/config';
+import { apiFetch } from '@/utils/api';
 import { nextTick, ref } from 'vue';
 import LoadingButton from '@/components/LoadingButton.vue';
 import ConfirmDialog from '@/components/admin/ConfirmDialog.vue';
 
-import { useCookies } from 'vue3-cookies';
-const { cookies } = useCookies();
 
 // Liste des tags partagée avec le parent (formulaire projet) : <TagsList v-model:tags="allTags" />
 const tags = defineModel('tags', { type: Array, default: () => [] });
@@ -25,9 +23,8 @@ const deleteTag = async (tag) => {
     deletingId.value = tag.id;
     actionError.value = null;
     try {
-        const response = await fetch(VITE_API_URL + '/tags/' + tag.id, {
+        const response = await apiFetch('/tags/' + tag.id, {
             method: 'DELETE',
-            headers: { Authorization: 'Bearer ' + cookies.get('token') },
         });
         if (!response.ok) throw new Error('Suppression refusée (' + response.status + ')');
         tags.value = tags.value.filter((t) => t.id !== tag.id);
@@ -68,13 +65,12 @@ const saveTag = async () => {
     saveError.value = null;
     const isEdit = !!editingTag.value;
     try {
-        const response = await fetch(
-            VITE_API_URL + (isEdit ? '/tags/' + editingTag.value.id : '/tags/create'),
+        const response = await apiFetch(
+            isEdit ? '/tags/' + editingTag.value.id : '/tags/create',
             {
                 method: isEdit ? 'PUT' : 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: 'Bearer ' + cookies.get('token'),
                 },
                 body: JSON.stringify({ name: name.value.trim() }),
             }

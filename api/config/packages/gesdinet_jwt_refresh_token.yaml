@@ -1,0 +1,20 @@
+gesdinet_jwt_refresh_token:
+    refresh_token_class: App\Entity\RefreshToken
+    # Session de 30 jours, prolongée à chaque utilisation : on ne se reconnecte que
+    # si on n'est pas venu sur l'admin pendant 30 jours
+    ttl: 2592000
+    ttl_update: true
+    # Rotation : chaque refresh token ne sert qu'une fois et est remplacé par un nouveau
+    single_use: true
+    # Seul le hash est stocké en base : une copie de la base ne permet pas de se connecter
+    hash_tokens:
+        enabled: true
+    # Au-delà, la session la plus ancienne est révoquée
+    max_tokens_per_user: 5
+    cookie:
+        enabled: true
+        same_site: strict
+        path: /api
+        http_only: true
+        secure: true
+        remove_token_from_body: true

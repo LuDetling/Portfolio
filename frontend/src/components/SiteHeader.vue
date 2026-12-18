@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch } from 'vue';
+import { ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useRoute } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 
@@ -11,10 +11,51 @@ const open = ref(false);
 watch(() => route.fullPath, () => { open.value = false; });
 
 const links = [
-    { label: 'À propos', to: '/#about' },
-    { label: 'Projets', to: '/projets' },
-    { label: 'Parcours', to: '/#parcours' },
+    { label: 'À propos', to: '/#about', section: 'about' },
+    { label: 'Projets', to: '/projets', section: 'projets' },
+    { label: 'Parcours', to: '/#parcours', section: 'parcours' },
 ];
+
+// Sur l'accueil, la section visible à l'écran (suivie au défilement) met son lien en vert
+const SECTIONS = ['about', 'projets', 'parcours', 'contact'];
+const currentSection = ref(null);
+let frame = null;
+
+const updateSection = () => {
+    frame = null;
+    if (route.path !== '/') { currentSection.value = null; return; }
+    const line = window.innerHeight * 0.4;
+    // (seulement après avoir défilé : au chargement, la page n'est pas encore remplie)
+    const atBottom = window.scrollY > 0
+        && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+    let found = 'about'; // en haut de l'accueil : la présentation
+    for (const id of SECTIONS) {
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top <= line) found = id;
+    }
+    currentSection.value = atBottom ? 'contact' : found;
+};
+const onScroll = () => { frame ??= requestAnimationFrame(updateSection); };
+
+onMounted(() => {
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    updateSection();
+});
+onBeforeUnmount(() => {
+    window.removeEventListener('scroll', onScroll);
+    window.removeEventListener('resize', onScroll);
+});
+
+// Après un clic sur une ancre (défilement en cours), on se fie d'abord à l'ancre demandée
+watch(() => route.fullPath, () => {
+    currentSection.value = route.path === '/' ? (route.hash.slice(1) || null) : null;
+    setTimeout(updateSection, 700);
+});
+
+const isActive = (link) => (route.path === '/'
+    ? currentSection.value === link.section
+    : link.section === 'projets' && route.path.startsWith('/projets'));
 </script>
 
 <template>
@@ -29,14 +70,14 @@ const links = [
 
             <div id="s-menu" class="s-menu" :class="{ open }">
                 <router-link v-for="link in links" :key="link.to" :to="link.to" class="s-nav-link"
-                    :class="{ active: link.to === '/projets' && route.path.startsWith('/projets') }">
+                    :class="{ active: isActive(link) }" :aria-current="isActive(link) ? 'location' : undefined">
                     {{ link.label }}
                 </router-link>
                 <template v-if="auth.user">
                     <router-link to="/admin" class="s-nav-link">Admin</router-link>
                     <button type="button" class="s-nav-link s-logout" @click="auth.logout()">Déconnexion</button>
                 </template>
-                <router-link to="/#contact" class="s-nav-cta">Me contacter</router-link>
+                <router-link to="/#contact" class="s-nav-cta" :class="{ active: currentSection === 'contact' }">Me contacter</router-link>
             </div>
         </nav>
     </header>
@@ -106,7 +147,8 @@ const links = [
     text-decoration: none;
     transition: background-color .2s, color .2s;
 
-    &:hover {
+    &:hover,
+    &.active {
         background: var(--s-green);
         color: var(--s-bg);
     }

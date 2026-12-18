@@ -22,9 +22,23 @@ security:
             pattern:   ^/api
             stateless: true
             jwt: ~
+            # Sans authentification valide : réponse 401 JSON (celle du JWT)
+            entry_point: jwt
+            # Renouvelle le JWT avec le refresh token (cookie), et le fait tourner
+            refresh_jwt:
+                check_path: /api/token/refresh
+                invalidate_token_on_logout: true
+            # Déconnexion : révoque le refresh token et supprime les deux cookies
+            logout:
+                path: /api/logout
+                delete_cookies:
+                    BEARER: { path: /api }
+                    refresh_token: { path: /api }
 
     access_control:
         - { path: ^/api/login, roles: PUBLIC_ACCESS }
+        - { path: ^/api/(token/refresh|logout), roles: PUBLIC_ACCESS }
+        - { path: ^/api/me, roles: IS_AUTHENTICATED_FULLY }
         # Seul un admin peut créer un nouveau compte
         - { path: ^/api/register, roles: ROLE_ADMIN }
         # Lecture publique, écriture réservée à l'admin
