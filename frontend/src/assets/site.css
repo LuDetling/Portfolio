@@ -222,3 +222,129 @@
         transform: none;
     }
 }
+
+/* ---------- Admin ---------- */
+
+.s-btn-sm {
+    min-height: 38px;
+    padding: 0 14px;
+    font-size: 14px;
+    border-radius: 8px;
+}
+
+.s-btn-danger {
+    background: transparent;
+    border: 1px solid rgba(255, 138, 138, 0.5);
+    color: #ff8a8a;
+}
+
+.s-btn-danger:hover {
+    background: #ff8a8a;
+    border-color: #ff8a8a;
+    color: var(--s-bg);
+}
+
+/* Bouton carré avec une icône (modifier, supprimer) */
+.s-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 8px;
+    border: 1px solid var(--s-border-strong);
+    background: transparent;
+    color: var(--s-text-soft);
+    font-size: 14px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: border-color .2s, color .2s, background-color .2s;
+}
+
+.s-icon-btn:hover {
+    border-color: var(--s-blue);
+    color: var(--s-blue);
+}
+
+.s-icon-btn.danger:hover {
+    border-color: #ff8a8a;
+    color: #ff8a8a;
+}
+
+.s-icon-btn:focus-visible,
+.s-btn:focus-visible,
+.s-input:focus-visible {
+    outline: 2px solid var(--s-green);
+    outline-offset: 2px;
+}
+
+/* Le spinner de LoadingButton reste lisible dans les boutons de la charte */
+.s-icon-btn.is-loading,
+.s-btn.is-loading {
+    color: var(--s-blue) !important;
+}
+
+.s-icon-btn.danger.is-loading,
+.s-btn-danger.is-loading {
+    color: #ff8a8a !important;
+}
+
+.s-alert {
+    margin: 0;
+    padding: 14px 18px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 138, 138, 0.4);
+    background: rgba(255, 138, 138, 0.08);
+    color: #ffb3b3;
+    font-size: 14px;
+}
+
+.s-alert ul {
+    margin: 0;
+    padding-left: 18px;
+    list-style: disc;
+}
+
+/* Modales (balise <dialog>) */
+.s-dialog {
+    /* Tailwind remet la marge des <dialog> à 0 : on recentre la modale */
+    margin: auto;
+    width: min(460px, calc(100vw - 32px));
+    padding: 0;
+    border: 1px solid var(--s-border-strong);
+    border-radius: 16px;
+    background: var(--s-surface);
+    color: var(--s-text);
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+}
+
+.s-dialog::backdrop {
+    background: rgba(5, 8, 18, 0.7);
+    backdrop-filter: blur(4px);
+}
+
+.s-dialog-box {
+    padding: 28px;
+}
+
+.s-dialog-title {
+    margin: 0 0 8px;
+    font-family: var(--s-font-title);
+    font-size: 22px;
+    font-weight: 700;
+}
+
+.s-dialog-text {
+    margin: 0;
+    color: var(--s-muted);
+    font-size: 15px;
+}
+
+.s-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 24px;
+}

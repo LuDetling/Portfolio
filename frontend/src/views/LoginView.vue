@@ -49,24 +49,76 @@ if (auth.user) {
 </script>
 
 <template>
-    <main>
-        <section>
-            <form @submit.prevent="handleSubmit()" class="w-fit mx-auto">
-                <fieldset class="fieldset bg-base-200 border-base-300 rounded-box w-xs border p-4">
-                    <legend class="fieldset-legend">Login</legend>
-                    <label for="username">Username :</label>
-                    <input type="text" id="username" v-model="username" required class="input mb-4"/>
-                    <label for="password">Mot de passe :</label>
-                    <input type="password" id="password" v-model="password" required class="input mb-4"/>
-                    <p v-if="error" role="alert" class="text-error">{{ error }}</p>
-                    <LoadingButton type="submit" :loading="loading" class="btn-primary mt-4">
-                        Se connecter
-                    </LoadingButton>
-                </fieldset>
+    <main class="site-page">
+        <section class="s-container login-page">
+            <form class="s-card login-card" @submit.prevent="handleSubmit()">
+                <p class="s-eyebrow">~/login</p>
+                <h1 class="login-title">Connexion</h1>
+                <p class="login-text">Espace réservé à l’administration du portfolio.</p>
+
+                <div class="s-field">
+                    <label for="username">Email</label>
+                    <input id="username" v-model="username" type="email" autocomplete="username" required
+                        class="s-input" />
+                </div>
+                <div class="s-field">
+                    <label for="password">Mot de passe</label>
+                    <input id="password" v-model="password" type="password" autocomplete="current-password" required
+                        class="s-input" />
+                </div>
+
+                <p v-if="error" role="alert" class="s-alert">{{ error }}</p>
+
+                <LoadingButton type="submit" :loading="loading" class="s-btn s-btn-primary login-submit">
+                    Se connecter
+                </LoadingButton>
             </form>
         </section>
     </main>
 </template>
 
 <style scoped lang="scss">
+.login-page {
+    display: flex;
+    justify-content: center;
+    padding-top: 80px;
+    padding-bottom: 100px;
+}
+
+.login-card {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    width: 100%;
+    max-width: 420px;
+    padding: 36px;
+
+    .s-eyebrow {
+        margin: 0;
+    }
+}
+
+.login-title {
+    margin: -8px 0 0;
+    font-family: var(--s-font-title);
+    font-size: 32px;
+    font-weight: 700;
+}
+
+.login-text {
+    margin: -8px 0 6px;
+    font-size: 15px;
+    color: var(--s-faint);
+}
+
+.login-submit {
+    width: 100%;
+    margin-top: 6px;
+}
+
+@media (max-width: 480px) {
+    .login-card {
+        padding: 24px;
+    }
+}
 </style>

@@ -7,7 +7,7 @@ defineProps({
 </script>
 
 <template>
-    <button :type="type" :disabled="loading" :aria-busy="loading" class="btn loading-btn"
+    <button :type="type" :disabled="loading" :aria-busy="loading" class="loading-btn"
         :class="{ 'is-loading': loading }">
         <!-- Le contenu reste en place (invisible) pour que le bouton garde sa taille -->
         <span class="loading-btn-content">

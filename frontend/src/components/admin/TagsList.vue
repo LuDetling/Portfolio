@@ -2,43 +2,38 @@
 import { VITE_API_URL } from '@/config';
 import { nextTick, ref } from 'vue';
 import LoadingButton from '@/components/LoadingButton.vue';
+import ConfirmDialog from '@/components/admin/ConfirmDialog.vue';
 
 import { useCookies } from 'vue3-cookies';
 const { cookies } = useCookies();
 
-const tags = ref([]);
-const fetchTags = async () => {
-    try {
-        const response = await fetch(VITE_API_URL + '/tags');
-        if (!response.ok) {
-            throw new Error('Network response was not ok');
-        }
-        tags.value = await response.json();
-    } catch (error) {
-        console.log(error)
-    }
-}
-
-fetchTags();
+// Liste des tags partagée avec le parent (formulaire projet) : <TagsList v-model:tags="allTags" />
+const tags = defineModel('tags', { type: Array, default: () => [] });
+const actionError = ref(null);
+const confirmDialog = ref(null);
 
 // --- Suppression ---
 const deletingId = ref(null);
 
-const deleteTag = async (id) => {
-    deletingId.value = id;
+const deleteTag = async (tag) => {
+    const ok = await confirmDialog.value.ask(
+        `Supprimer le tag « ${tag.name} » ?`,
+        'Il sera retiré de tous les projets qui l’utilisent.'
+    );
+    if (!ok) return;
+
+    deletingId.value = tag.id;
+    actionError.value = null;
     try {
-        const response = await fetch(VITE_API_URL + '/tags/' + id, {
+        const response = await fetch(VITE_API_URL + '/tags/' + tag.id, {
             method: 'DELETE',
-            headers: {
-                'Authorization': 'Bearer ' + cookies.get('token')
-            }
+            headers: { Authorization: 'Bearer ' + cookies.get('token') },
         });
-        if (!response.ok) {
-            throw new Error('Network response was not ok');
-        }
-        tags.value = tags.value.filter(tag => tag.id !== id);
+        if (!response.ok) throw new Error('Suppression refusée (' + response.status + ')');
+        tags.value = tags.value.filter((t) => t.id !== tag.id);
     } catch (error) {
-        console.log(error)
+        console.error(error);
+        actionError.value = `Le tag « ${tag.name} » n’a pas pu être supprimé.`;
     } finally {
         deletingId.value = null;
     }
@@ -79,26 +74,26 @@ const saveTag = async () => {
                 method: isEdit ? 'PUT' : 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'Authorization': 'Bearer ' + cookies.get('token')
+                    Authorization: 'Bearer ' + cookies.get('token'),
                 },
-                body: JSON.stringify({ name: name.value.trim() })
+                body: JSON.stringify({ name: name.value.trim() }),
             }
         );
 
         if (!response.ok) {
-            saveError.value = 'Erreur lors de l\'enregistrement du tag.';
+            saveError.value = 'Erreur lors de l’enregistrement du tag.';
             return;
         }
 
         const saved = await response.json();
         if (isEdit) {
-            tags.value = tags.value.map(tag => tag.id === saved.id ? saved : tag);
+            tags.value = tags.value.map((tag) => (tag.id === saved.id ? saved : tag));
         } else {
             tags.value.push(saved);
         }
         closeModal();
     } catch (error) {
-        console.log(error)
+        console.error(error);
         saveError.value = 'Erreur réseau, réessayez.';
     } finally {
         saving.value = false;
@@ -107,47 +102,100 @@ const saveTag = async () => {
 </script>
 
 <template>
-    <div class="flex gap-4 items-center place-content-between mb-4">
-        <h2>Tags</h2>
-        <button @click="openModal()" class="btn btn-accent btn-sm">
-            <font-awesome-icon :icon="['fas', 'plus']" /> Ajouter
-        </button>
-    </div>
-    <ul class="list gap-2">
-        <li v-for="tag in tags" :key="tag.id">
-            <div class="flex gap-2 items-center place-content-between">
-                <span class="tag-name">{{ tag.name }}</span>
-                <div class="flex gap-2">
-                    <button @click="openModal(tag)" class="btn btn-soft btn-info btn-xs" :aria-label="'Modifier ' + tag.name">
+    <div class="tags-manager">
+        <p v-if="actionError" role="alert" class="s-alert panel-alert">{{ actionError }}</p>
+        <p v-if="!tags.length" class="tags-empty">Aucun tag pour le moment.</p>
+
+        <ul v-else class="tag-rows">
+            <li v-for="tag in tags" :key="tag.id" class="tag-row">
+                <span class="s-chip">{{ tag.name }}</span>
+                <div class="tag-actions">
+                    <button type="button" class="s-icon-btn" :aria-label="'Modifier ' + tag.name" title="Modifier"
+                        @click="openModal(tag)">
                         <font-awesome-icon :icon="['fas', 'pen-to-square']" />
                     </button>
-                    <LoadingButton @click="deleteTag(tag.id)" :loading="deletingId === tag.id"
-                        class="btn-soft btn-error btn-xs" :aria-label="'Supprimer ' + tag.name"><font-awesome-icon
-                            v-if="deletingId !== tag.id" :icon="['fas', 'trash']" /></LoadingButton>
+                    <LoadingButton type="button" class="s-icon-btn danger" :loading="deletingId === tag.id"
+                        :aria-label="'Supprimer ' + tag.name" title="Supprimer" @click="deleteTag(tag)">
+                        <font-awesome-icon :icon="['fas', 'trash']" />
+                    </LoadingButton>
                 </div>
-            </div>
-        </li>
-    </ul>
+            </li>
+        </ul>
 
-    <dialog ref="modal" class="modal">
-        <div class="modal-box">
-            <h3 class="text-lg font-bold mb-4">{{ editingTag ? 'Modifier le tag' : 'Ajouter un tag' }}</h3>
-            <form @submit.prevent="saveTag">
-                <label for="tag-name" class="block mb-2">Nom :</label>
-                <input id="tag-name" ref="nameInput" v-model="name" type="text" class="input w-full" maxlength="255" />
-                <p v-if="saveError" role="alert" class="text-error mt-2">{{ saveError }}</p>
-                <div class="modal-action">
-                    <button type="button" class="btn btn-ghost" @click="closeModal">Annuler</button>
-                    <LoadingButton type="submit" :loading="saving" class="btn-primary">
-                        {{ editingTag ? 'Modifier' : 'Ajouter' }}
+        <dialog ref="modal" class="s-dialog" @click.self="closeModal">
+            <form class="s-dialog-box" @submit.prevent="saveTag">
+                <h2 class="s-dialog-title">{{ editingTag ? 'Modifier le tag' : 'Ajouter un tag' }}</h2>
+                <div class="s-field tag-field">
+                    <label for="tag-name">Nom</label>
+                    <input id="tag-name" ref="nameInput" v-model="name" type="text" class="s-input" maxlength="255"
+                        placeholder="ex. Symfony" />
+                </div>
+                <p v-if="saveError" role="alert" class="s-error">{{ saveError }}</p>
+                <div class="s-dialog-actions">
+                    <button type="button" class="s-btn s-btn-ghost" @click="closeModal">Annuler</button>
+                    <LoadingButton type="submit" :loading="saving" class="s-btn s-btn-primary">
+                        {{ editingTag ? 'Enregistrer' : 'Ajouter' }}
                     </LoadingButton>
                 </div>
             </form>
-        </div>
-        <form method="dialog" class="modal-backdrop">
-            <button>Fermer</button>
-        </form>
-    </dialog>
+        </dialog>
+
+        <button type="button" class="s-btn s-btn-ghost s-btn-sm tags-add" @click="openModal()">
+            <font-awesome-icon :icon="['fas', 'plus']" /> Nouveau tag
+        </button>
+
+        <ConfirmDialog ref="confirmDialog" />
+    </div>
 </template>
 
-<style scoped lang="scss"></style>
+<style scoped lang="scss">
+.panel-alert {
+    margin-bottom: 12px;
+}
+
+.tags-empty {
+    margin: 0 0 12px;
+    color: var(--s-faint);
+    font-size: 14px;
+}
+
+.tag-rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    max-height: 50vh;
+    overflow-y: auto;
+}
+
+.tag-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    border-top: 1px solid var(--s-border);
+
+    .s-chip {
+        font-size: 13px;
+    }
+}
+
+.tag-actions {
+    display: flex;
+    gap: 6px;
+
+    .s-icon-btn {
+        width: 32px;
+        height: 32px;
+        font-size: 13px;
+    }
+}
+
+.tags-add {
+    margin-top: 16px;
+}
+
+.tag-field {
+    margin: 16px 0 8px;
+}
+</style>
